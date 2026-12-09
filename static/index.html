@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Knowledge Scraper — Daily Briefs</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <h1>AI Knowledge Scraper</h1>
+          <p class="subtitle">Daily researched briefs &amp; on-demand BYOK synthesis</p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Primary">
+        <button id="tab-briefs" class="tab active" type="button">Daily Briefs</button>
+        <button id="tab-custom" class="tab" type="button">Custom Scrape (BYOK)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Daily Briefs View -->
+    <section id="view-briefs" class="view active">
+      <div class="layout">
+        <aside class="sidebar">
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Saved Briefs</h2>
+              <button id="refresh-briefs" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+            </div>
+            <input
+              id="brief-search"
+              class="input"
+              type="search"
+              placeholder="Filter by topic or date..."
+              aria-label="Filter saved briefs"
+            />
+            <ul id="brief-list" class="brief-list"></ul>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Daily Topics</h2>
+              <span class="badge">topics.txt</span>
+            </div>
+            <div id="configured-topics" class="chip-list"></div>
+          </div>
+        </aside>
+
+        <article class="content-card">
+          <div id="brief-empty" class="empty-state">
+            <h2>No briefs found yet</h2>
+            <p>Run <code>python daily_scraper.py</code> or try a custom topic scrape.</p>
+          </div>
+
+          <div id="brief-detail" class="hidden">
+            <div class="doc-toolbar">
+              <div class="doc-meta">
+                <span id="detail-date" class="badge badge-accent"></span>
+                <span id="detail-filename" class="muted"></span>
+              </div>
+              <div class="doc-actions">
+                <button id="toggle-raw" class="btn btn-ghost btn-sm" type="button">Raw Markdown</button>
+                <button id="copy-brief" class="btn btn-ghost btn-sm" type="button">Copy</button>
+                <button id="download-brief" class="btn btn-primary btn-sm" type="button">Download .md</button>
+              </div>
+            </div>
+            <div id="brief-rendered" class="markdown-body"></div>
+            <pre id="brief-raw" class="raw-box hidden"></pre>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Custom Scrape (BYOK) View -->
+    <section id="view-custom" class="view">
+      <div class="custom-grid">
+        <form id="scrape-form" class="panel form-panel">
+          <div class="panel-header">
+            <h2>Run Custom Topic Scrape</h2>
+            <span id="key-mode-badge" class="badge">BYOK</span>
+          </div>
+          <p class="help-text">
+            Enter any topic and your own API keys. Keys stay in your browser session only and are never stored on the server.
+          </p>
+
+          <label class="field">
+            <span>Topic</span>
+            <input
+              id="custom-topic"
+              class="input"
+              type="text"
+              required
+              minlength="2"
+              maxlength="160"
+              placeholder="e.g. open-source AI agents"
+            />
+          </label>
+
+          <div class="field-row">
+            <label class="field">
+              <span>Time Range</span>
+              <select id="custom-range" class="input">
+                <option value="day" selected>Past 24 hours</option>
+                <option value="week">Past week</option>
+                <option value="month">Past month</option>
+                <option value="year">Past year</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Max Articles</span>
+              <select id="custom-max" class="input">
+                <option value="3">3 articles</option>
+                <option value="5" selected>5 articles</option>
+                <option value="8">8 articles</option>
+                <option value="10">10 articles</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="keys-box">
+            <div class="keys-header">
+              <span>API Keys (Session Only)</span>
+              <button id="clear-keys" class="btn btn-ghost btn-sm" type="button">Clear keys</button>
+            </div>
+
+            <label class="field">
+              <span>Tavily API Key</span>
+              <input
+                id="tavily-key"
+                class="input"
+                type="password"
+                autocomplete="off"
+                placeholder="tvly-..."
+              />
+            </label>
+
+            <label class="field">
+              <span>Gemini API Key</span>
+              <input
+                id="gemini-key"
+                class="input"
+                type="password"
+                autocomplete="off"
+                placeholder="AIza..."
+              />
+            </label>
+          </div>
+
+          <button id="run-scrape-btn" class="btn btn-primary btn-full" type="submit">
+            Generate Brief
+          </button>
+          <p id="scrape-status" class="status-line" role="status"></p>
+        </form>
+
+        <article class="content-card">
+          <div id="custom-placeholder" class="empty-state">
+            <h2>Ready when you are</h2>
+            <p>Enter a topic and your API keys to search, extract, and synthesize a fresh brief.</p>
+          </div>
+
+          <div id="custom-result" class="hidden">
+            <div class="doc-toolbar">
+              <div class="doc-meta">
+                <span id="custom-date" class="badge badge-accent"></span>
+                <span id="custom-count" class="muted"></span>
+              </div>
+              <div class="doc-actions">
+                <button id="copy-custom" class="btn btn-ghost btn-sm" type="button">Copy</button>
+                <button id="download-custom" class="btn btn-primary btn-sm" type="button">Download .md</button>
+              </div>
+            </div>
+
+            <div id="custom-sources" class="sources-strip"></div>
+            <div id="custom-rendered" class="markdown-body"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

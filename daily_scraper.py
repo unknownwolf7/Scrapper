@@ -107,7 +107,7 @@ def is_seen(conn: sqlite3.Connection, url: str) -> bool:
 
 def fetch_new_articles(
     tavily: TavilyClient,
-    conn: sqlite3.Connection,
+    conn: sqlite3.Connection | None,
     topic: str,
     time_range: str,
     max_results: int,
@@ -129,7 +129,7 @@ def fetch_new_articles(
             continue
 
         url_digest = hash_url(url)
-        if url_digest in batch_hashes or is_seen(conn, url):
+        if url_digest in batch_hashes or (conn is not None and is_seen(conn, url)):
             continue
         batch_hashes.add(url_digest)
 
@@ -197,6 +197,57 @@ SOURCES:
     if not response.text:
         raise RuntimeError(f"Gemini returned an empty response for topic '{topic}'.")
     return response.text.strip()
+
+
+def generate_topic_brief(
+    topic: str,
+    tavily_api_key: str,
+    gemini_api_key: str,
+    *,
+    time_range: str = "day",
+    max_results: int = 5,
+    model: str = DEFAULT_MODEL,
+    conn: sqlite3.Connection | None = None,
+) -> dict[str, Any]:
+    """Run search, extraction, and Gemini synthesis for a single topic."""
+    tavily = TavilyClient(api_key=tavily_api_key)
+    rows = fetch_new_articles(
+        tavily=tavily,
+        conn=conn,
+        topic=topic,
+        time_range=time_range,
+        max_results=max_results,
+    )
+    sources = [
+        {
+            "title": r["title"],
+            "url": r["url"],
+            "published": r["published"],
+            "method": r["method"],
+            "chars": r["chars"],
+        }
+        for r in rows
+    ]
+    if not rows:
+        return {
+            "topic": topic,
+            "date": date.today().isoformat(),
+            "articles_count": 0,
+            "sources": [],
+            "markdown": None,
+            "rows": [],
+        }
+
+    gemini_client = genai.Client(api_key=gemini_api_key)
+    markdown = synthesize_brief(gemini_client, model, topic, rows)
+    return {
+        "topic": topic,
+        "date": date.today().isoformat(),
+        "articles_count": len(rows),
+        "sources": sources,
+        "markdown": markdown,
+        "rows": rows,
+    }
 
 
 def save_report(reports_dir: Path, topic: str, markdown_text: str) -> Path:
